@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rabitə Şəbəkə Simulyatoru v3.0</title>
+  <meta name="description" content="Magistr Dissertasiyası — Rabitə sistemlərində dalğaötürücülərin şəbəkə modeli. İnteraktiv simulyator.">
+
+  <!-- Fontlar -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js (CDN fallback ilə) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    // Əgər birinci CDN işləməsə, alternativ CDN-dən yüklə
+    if (typeof Chart === "undefined") {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+    }
+  </script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <span class="logo-icon">◉</span>
+        <div class="logo-text">
+          <h1>Rabitə Şəbəkə Simulyatoru</h1>
+          <span class="version">v3.0 — Magistr Dissertasiyası · ATU 2026</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="modules-badge">11 MODUL AKTİV</span>
+      <span class="modules-list">Dijkstra · Bellman-Ford · Q-Learning · WFQ · CIR/PIR · SDN · QKD</span>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <!-- Sol panel: Parametrlər -->
+    <aside class="params-panel">
+      <!-- Trafik -->
+      <div class="section">
+        <div class="section-header">📦 TRAFİK</div>
+        <div class="param-row">
+          <label>Paket sayı</label>
+          <input type="number" id="n_packets" value="120" min="1" max="5000" step="10">
+        </div>
+        <div class="param-row">
+          <label>Trafik intensivliyi (λ)</label>
+          <input type="number" id="rate" value="2.0" min="0.1" max="20" step="0.1">
+        </div>
+        <div class="param-row">
+          <label>Simulyasiya müddəti (ms)</label>
+          <input type="number" id="sim_time" value="300" min="100" max="5000" step="50">
+        </div>
+        <div class="param-row">
+          <label>Mənbə qovşağı</label>
+          <select id="source">
+            <option>A</option><option>B</option><option>C</option>
+            <option>D</option><option>E</option><option>F</option>
+          </select>
+        </div>
+        <div class="param-row">
+          <label>Random seed</label>
+          <input type="number" id="seed" value="42" min="0" max="99999">
+        </div>
+      </div>
+
+      <!-- Alqoritmlər -->
+      <div class="section">
+        <div class="section-header">🔀 ALQORİTMLƏR</div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="algo_dijkstra" checked>
+          <span>Dijkstra</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="algo_bellman" checked>
+          <span>Bellman-Ford</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="algo_qlearning" checked>
+          <span>Q-Learning (RL)</span>
+        </label>
+        <div class="param-row">
+          <label>Q-learning epizod</label>
+          <input type="number" id="ql_episodes" value="80" min="10" max="500">
+        </div>
+      </div>
+
+      <!-- Multicast + Prioritet -->
+      <div class="section">
+        <div class="section-header">📡 MULTICAST + PRİORİTET</div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Multicast ehtimalı</span><span class="slider-val" id="multicast_val">0.20</span></div>
+          <input type="range" id="multicast_prob" min="0" max="1" step="0.05" value="0.2">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Kritik paket %</span><span class="slider-val" id="prio_c_val">0.20</span></div>
+          <input type="range" id="prio_critical" min="0" max="1" step="0.05" value="0.2">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Normal paket %</span><span class="slider-val" id="prio_n_val">0.60</span></div>
+          <input type="range" id="prio_normal" min="0" max="1" step="0.05" value="0.6">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Background paket %</span><span class="slider-val" id="prio_b_val">0.20</span></div>
+          <input type="range" id="prio_background" min="0" max="1" step="0.05" value="0.2">
+        </div>
+      </div>
+
+      <!-- Fiziki parametrlər -->
+      <div class="section">
+        <div class="section-header">⚡ FİZİKİ PARAMETRLƏR</div>
+        <div class="param-row">
+          <label>İşlək tezlik (GHz)</label>
+          <select id="frequency">
+            <option value="1">1 GHz</option>
+            <option value="5">5 GHz</option>
+            <option value="10" selected>10 GHz</option>
+            <option value="28">28 GHz (5G mmWave)</option>
+            <option value="60">60 GHz (mmWave)</option>
+            <option value="100">100 GHz (6G)</option>
+            <option value="300">300 GHz (THz)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Nasazlıqlar -->
+      <div class="section">
+        <div class="section-header">⚠️ KANAL NASAZLIQLARI</div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="enable_failures" checked>
+          <span>Nasazlıqları aktivləşdir</span>
+        </label>
+        <div class="info-box">
+          • C→D nasaz: 40ms - 70ms<br>
+          • B→E nasaz: 80ms - 110ms
+        </div>
+      </div>
+
+      <!-- QKD -->
+      <div class="section">
+        <div class="section-header">🔐 KVANT AÇAR (QKD)</div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="enable_qkd" checked>
+          <span>BB84 protokolu nümayişi</span>
+        </label>
+      </div>
+
+      <!-- Düymələr -->
+      <button class="btn-run" id="runBtn">▶ SİMULYASİYANI BAŞLAT</button>
+
+      <div class="preset-section">
+        <div class="section-header">⚡ HAZIR SSENARİLƏR</div>
+        <button class="btn-preset" data-preset="5g">📱 5G mmWave (28 GHz)</button>
+        <button class="btn-preset" data-preset="6g">🚀 6G Test (100 GHz)</button>
+        <button class="btn-preset" data-preset="video">🎬 Video Yayım (Multicast)</button>
+        <button class="btn-preset" data-preset="voip">📞 VoIP / Real-time</button>
+        <button class="btn-preset" data-preset="stress">⚙️ Stress Test</button>
+      </div>
+
+      <div class="config-buttons">
+        <button class="btn-secondary" id="exportBtn">📊 Nəticələri JSON-a İxrac</button>
+      </div>
+    </aside>
+
+    <!-- Sağ panel: Nəticələr -->
+    <main class="results-panel">
+      <!-- Tablar -->
+      <div class="tabs">
+        <button class="tab active" data-tab="summary">📊 Xülasə</button>
+        <button class="tab" data-tab="network">🌐 Şəbəkə</button>
+        <button class="tab" data-tab="charts">📈 Qrafiklər</button>
+        <button class="tab" data-tab="log">📝 Detallı Çıxış</button>
+        <button class="tab" data-tab="about">ℹ️ Haqqında</button>
+      </div>
+
+      <!-- Tab: Xülasə -->
+      <div class="tab-content active" id="tab-summary">
+        <h2>📊 Simulyasiya Nəticələri</h2>
+
+        <div class="empty-state" id="summaryEmpty">
+          <div class="empty-icon">▶</div>
+          <p>Simulyasiyanı başlatmaq üçün soldakı düyməyə basın</p>
+        </div>
+
+        <div id="summaryResults" style="display:none;">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Alqoritm</th>
+                <th>Çatdırılan</th>
+                <th>İtki</th>
+                <th>Yenidən-Mar.</th>
+                <th>Token Atılan</th>
+                <th>Orta Gecikmə (ms)</th>
+                <th>P95 Gecikmə (ms)</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+
+          <div class="stats-label">ÜMUMİ STATİSTİKA</div>
+          <div class="stat-cards">
+            <div class="stat-card">
+              <span class="stat-title">Multicast Paketləri</span>
+              <span class="stat-value" id="stat_multicast">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-title">Unicast Paketləri</span>
+              <span class="stat-value" id="stat_unicast">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-title">Kanal Nasazlıqları</span>
+              <span class="stat-value" id="stat_failures">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-title">QKD Eve Aşkarlanması</span>
+              <span class="stat-value" id="stat_qkd">—</span>
+            </div>
+          </div>
+
+          <div class="stats-label">🔐 KVANT AÇAR PAYLAŞIMI (BB84)</div>
+          <div class="qkd-blocks">
+            <div class="qkd-block secure">
+              <span class="qkd-title">🟢 TƏHLÜKƏSİZ KANAL</span>
+              <span class="qkd-detail" id="qkd_secure">BER: —</span>
+            </div>
+            <div class="qkd-block eve">
+              <span class="qkd-title">🔴 EVE MÜDAXİLƏ</span>
+              <span class="qkd-detail" id="qkd_eve">BER: —</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Şəbəkə -->
+      <div class="tab-content" id="tab-network">
+        <h2>🌐 Şəbəkə Topologiyası (N-sxem)</h2>
+        <p class="tab-subtitle">6 qovşaq, 8 kanal. Qırmızı xətt — optimal marşrut (Dijkstra).</p>
+        <div class="network-container">
+          <canvas id="networkCanvas" width="700" height="450"></canvas>
+        </div>
+        <div class="network-legend">
+          <div class="legend-item"><span class="legend-line optik"></span> Optik lif</div>
+          <div class="legend-item"><span class="legend-line dalga"></span> Dalğaötürücü</div>
+          <div class="legend-item"><span class="legend-line koaksial"></span> Koaksial</div>
+          <div class="legend-item"><span class="legend-line optimal"></span> Optimal marşrut</div>
+        </div>
+      </div>
+
+      <!-- Tab: Qrafiklər -->
+      <div class="tab-content" id="tab-charts">
+        <h2>📈 Nəticə Qrafikləri</h2>
+        <div class="empty-state" id="chartsEmpty">
+          <div class="empty-icon">📈</div>
+          <p>Qrafiklər simulyasiyadan sonra görünəcək</p>
+        </div>
+        <div class="charts-grid" id="chartsGrid" style="display:none;">
+          <div class="chart-box">
+            <h3>Alqoritm Müqayisəsi (Gecikmə)</h3>
+            <canvas id="chartAlgo"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>WFQ Prioritet Sinifləri</h3>
+            <canvas id="chartWFQ"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>QKD BB84 — Bit Error Rate</h3>
+            <canvas id="chartQKD"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>Unicast vs Multicast</h3>
+            <canvas id="chartTraffic"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Log -->
+      <div class="tab-content" id="tab-log">
+        <h2>📝 Detallı Çıxış</h2>
+        <pre class="log-output" id="logOutput">Simulyasiya hələ başladılmayıb...</pre>
+      </div>
+
+      <!-- Tab: Haqqında -->
+      <div class="tab-content" id="tab-about">
+        <div class="about-content">
+          <div class="about-icon">◉</div>
+          <h2>Rabitə Şəbəkə Simulyatoru</h2>
+          <p class="about-version">versiya 3.0</p>
+          <p class="about-desc">
+            Magistr dissertasiya işi üçün hazırlanmış praktik nümunə<br><br>
+            <strong>Mövzu:</strong> Rabitə sistemlərində istismar olunan dalğaötürücülərin
+            şəbəkə modelinin hazırlanması<br><br>
+            Azərbaycan Texniki Universiteti<br>
+            Yüksək Təhsil İnstitutu · Bakı 2026
+          </p>
+          <div class="about-team">
+            <strong>Magistrantlar:</strong><br>
+            Heydərov Tərlan Taleh oğlu<br>
+            Nuriyeva Əfsanə Bulud qızı<br>
+            Musayev Rəsul Ehtibar oğlu<br>
+            Əhmədova Xanım Hafiz qızı<br><br>
+            <strong>Elmi rəhbər:</strong><br>
+            t.e.d., prof. İsmibəyli Elşad Qulam oğlu
+          </div>
+          <div class="about-modules">
+            <strong>TƏTBİQ OLUNAN MODULLAR:</strong>
+            <ul>
+              <li>Dijkstra alqoritmi (klassik marşrutlaşdırma)</li>
+              <li>Bellman-Ford alqoritmi (mənfi çəki dəstəyi)</li>
+              <li>Q-learning (Reinforcement Learning)</li>
+              <li>Çəkili Ədalətli Növbə (WFQ)</li>
+              <li>CIR/PIR Token Bucket trafik formalaşdırması</li>
+              <li>SDN Kontroller</li>
+              <li>Failure Recovery (avtomatik yenidən-marşrutlaşdırma)</li>
+              <li>Multicast (birdən çox təyinatlı paketlər)</li>
+              <li>Quantum Key Distribution (BB84 protokolu)</li>
+              <li>Real dalğaötürücü parametrləri (R, L, C, G, Z₀, α)</li>
+              <li>Real-time vizuallaşdırma</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Status bar -->
+  <footer class="statusbar">
+    <span id="statusText">✓ Hazır — Simulyasiyanı başlatmaq üçün düyməyə basın</span>
+    <div class="progress-bar" id="progressBar"><div class="progress-fill"></div></div>
+  </footer>
+
+  <script src="simulator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
