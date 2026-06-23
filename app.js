@@ -11,9 +11,13 @@ document.addEventListener("DOMContentLoaded", () => {
   setupSliders();
   setupTabs();
   setupPresets();
+  setupNetworkEditor();
   document.getElementById("runBtn").addEventListener("click", runSim);
   document.getElementById("exportBtn").addEventListener("click", exportJSON);
-  drawNetwork(createNetwork(10), null);
+  document.getElementById("source").addEventListener("change", redrawEditor);
+  document.getElementById("frequency").addEventListener("change", redrawEditor);
+  refreshSourceOptions();
+  redrawEditor();
 });
 
 // ───── Slider value göstəriciləri ─────
@@ -40,9 +44,8 @@ function setupTabs() {
       tab.classList.add("active");
       document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
       // Şəbəkə tabına keçəndə yenidən çək
-      if (tab.dataset.tab === "network" && lastResult) {
-        const g = Object.values(lastResult.results)[0].graph;
-        drawNetwork(g, dijkstra(g, lastResult.config.source, "F"));
+      if (tab.dataset.tab === "network") {
+        redrawEditor();
       }
     });
   });
@@ -89,10 +92,15 @@ function gatherConfig() {
   if (document.getElementById("algo_qlearning").checked) algorithms.push("qlearning");
   if (!algorithms.length) algorithms.push("dijkstra");
 
-  const failures = document.getElementById("enable_failures").checked ? [
+  // Failures yalnız mövcud kanallar üçün
+  let failures = document.getElementById("enable_failures").checked ? [
     { from: "C", to: "D", fail_at: 40, recovery_at: 70 },
     { from: "B", to: "E", fail_at: 80, recovery_at: 110 },
   ] : [];
+  // Şəbəkədə olmayan kanalları çıxar
+  failures = failures.filter(f =>
+    activeTopology.edges.some(e =>
+      (e.u === f.from && e.v === f.to) || (e.u === f.to && e.v === f.from)));
 
   let pw = [
     parseFloat(document.getElementById("prio_critical").value),
@@ -114,6 +122,7 @@ function gatherConfig() {
     qlearning_episodes: parseInt(document.getElementById("ql_episodes").value),
     failures,
     qkd: document.getElementById("enable_qkd").checked,
+    topology: JSON.parse(JSON.stringify(activeTopology)),
   };
 }
 
@@ -214,9 +223,8 @@ function renderResults(result) {
     console.error("Qrafik xətası:", e);
   }
 
-  // Şəbəkə
-  const g = firstR.graph;
-  drawNetwork(g, dijkstra(g, result.config.source, "F"));
+  // Şəbəkə — redaktor görünüşünü yenilə
+  redrawEditor();
 }
 
 // ───── Qrafiklər (Chart.js) ─────
@@ -312,41 +320,50 @@ function chartOpts(yTitle) {
 }
 
 // ───── Şəbəkə çəkimi (Canvas) ─────
-function drawNetwork(graph, optimalPath) {
+function drawNetwork(graph, optimalPath, opts = {}) {
   const canvas = document.getElementById("networkCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const pos = {
-    A: [80, 225], B: [250, 90], C: [250, 360],
-    D: [450, 90], E: [450, 360], F: [620, 225],
-  };
+  // Pozisiyalar topologiyadan
+  const pos = graph.positions || {};
   const colors = { "Optik lif": "#1E4E8C", "Dalğaötürücü": "#38BDF8", "Koaksial": "#94A3B8" };
+  const srcNode = opts.source;
+  const selectedNode = opts.selectedNode;
 
   // Kanallar
   for (const e of graph.edges) {
+    if (!pos[e.u] || !pos[e.v]) continue;
     const [x1, y1] = pos[e.u], [x2, y2] = pos[e.v];
     ctx.beginPath();
     ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-    ctx.strokeStyle = colors[e.kind];
+    ctx.strokeStyle = colors[e.kind] || "#94A3B8";
     ctx.lineWidth = 3;
-    ctx.globalAlpha = e.channel.isFailed ? 0.15 : 0.5;
+    ctx.globalAlpha = e.channel && e.channel.isFailed ? 0.15 : 0.5;
     ctx.stroke();
     ctx.globalAlpha = 1;
     // Çəki etiketi
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    ctx.fillStyle = "#64748B";
-    ctx.font = "11px JetBrains Mono";
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 11px JetBrains Mono";
     ctx.textAlign = "center";
-    ctx.fillText(e.weight + "ms", mx, my - 5);
+    // Fon ki, oxunaqlı olsun
+    const txt = e.weight + "ms";
+    const w = ctx.measureText(txt).width;
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(mx - w/2 - 3, my - 13, w + 6, 16);
+    ctx.fillStyle = "#475569";
+    ctx.fillText(txt, mx, my - 1);
   }
 
   // Optimal marşrut (qırmızı)
   if (optimalPath && optimalPath.length > 1) {
     ctx.beginPath();
     ctx.moveTo(...pos[optimalPath[0]]);
-    for (let i = 1; i < optimalPath.length; i++) ctx.lineTo(...pos[optimalPath[i]]);
+    for (let i = 1; i < optimalPath.length; i++) {
+      if (pos[optimalPath[i]]) ctx.lineTo(...pos[optimalPath[i]]);
+    }
     ctx.strokeStyle = "#EF4444";
     ctx.lineWidth = 5;
     ctx.stroke();
@@ -354,22 +371,352 @@ function drawNetwork(graph, optimalPath) {
 
   // Qovşaqlar
   for (const node of graph.nodes) {
+    if (!pos[node]) continue;
     const [x, y] = pos[node];
-    const isEndpoint = node === "A" || node === "F";
+    const isSource = node === srcNode;
+    const isSelected = node === selectedNode;
     ctx.beginPath();
-    ctx.arc(x, y, 28, 0, 2 * Math.PI);
-    ctx.fillStyle = isEndpoint ? "#38BDF8" : "#0A1F3D";
+    ctx.arc(x, y, 26, 0, 2 * Math.PI);
+    ctx.fillStyle = isSource ? "#38BDF8" : "#0A1F3D";
     ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 3;
+    // Seçilmiş qovşaq sarı halqa
+    ctx.strokeStyle = isSelected ? "#F59E0B" : "#fff";
+    ctx.lineWidth = isSelected ? 4 : 3;
     ctx.stroke();
+    // Ad
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 18px Sora";
+    const fontSize = node.length > 3 ? 11 : 16;
+    ctx.font = `bold ${fontSize}px Sora`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(node, x, y);
   }
   ctx.textBaseline = "alphabetic";
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ŞƏBƏKƏ REDAKTORU
+// ═══════════════════════════════════════════════════════════
+
+let editorState = {
+  selectedNode: null,   // kanal çəkmək üçün seçilmiş ilk qovşaq
+  draggingNode: null,   // sürüklənən qovşaq
+  dragOffset: [0, 0],
+};
+
+function setupNetworkEditor() {
+  const canvas = document.getElementById("networkCanvas");
+
+  // Şablon yüklə
+  document.getElementById("loadTemplate").addEventListener("click", () => {
+    const tpl = document.getElementById("templateSelect").value;
+    activeTopology = JSON.parse(JSON.stringify(NETWORK_TEMPLATES[tpl]));
+    editorState.selectedNode = null;
+    refreshSourceOptions();
+    redrawEditor();
+    setStatus(`✓ "${NETWORK_TEMPLATES[tpl].name}" şablonu yükləndi`);
+  });
+
+  // Qovşaq əlavə et
+  document.getElementById("addNodeBtn").addEventListener("click", addNode);
+  // Hamısını sil
+  document.getElementById("clearNetBtn").addEventListener("click", () => {
+    if (confirm("Bütün şəbəkəni silmək istədiyinizə əminsiniz?")) {
+      activeTopology = { name: "Boş", nodes: [], edges: [] };
+      editorState.selectedNode = null;
+      refreshSourceOptions();
+      redrawEditor();
+      setStatus("Şəbəkə təmizləndi");
+    }
+  });
+
+  // Kanal əlavə et (form)
+  document.getElementById("addEdgeBtn").addEventListener("click", addEdgeFromForm);
+
+  // Şəbəkə ixrac/idxal
+  document.getElementById("exportNetBtn").addEventListener("click", exportNetwork);
+  document.getElementById("importNetBtn").addEventListener("click", () => {
+    document.getElementById("importNetFile").click();
+  });
+  document.getElementById("importNetFile").addEventListener("change", importNetwork);
+
+  // Canvas hadisələri (qovşaq sürükləmə + kanal çəkmə)
+  canvas.addEventListener("mousedown", onCanvasMouseDown);
+  canvas.addEventListener("mousemove", onCanvasMouseMove);
+  canvas.addEventListener("mouseup", onCanvasMouseUp);
+}
+
+function getCanvasPos(e) {
+  const canvas = document.getElementById("networkCanvas");
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return [(e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY];
+}
+
+function nodeAt(x, y) {
+  for (const n of activeTopology.nodes) {
+    const dx = n.x - x, dy = n.y - y;
+    if (Math.sqrt(dx*dx + dy*dy) <= 28) return n;
+  }
+  return null;
+}
+
+function onCanvasMouseDown(e) {
+  const [x, y] = getCanvasPos(e);
+  const node = nodeAt(x, y);
+  if (node) {
+    editorState.draggingNode = node;
+    editorState.dragOffset = [x - node.x, y - node.y];
+    editorState.movedDuringDrag = false;
+  }
+}
+
+function onCanvasMouseMove(e) {
+  if (!editorState.draggingNode) return;
+  const [x, y] = getCanvasPos(e);
+  editorState.draggingNode.x = Math.max(30, Math.min(670, x - editorState.dragOffset[0]));
+  editorState.draggingNode.y = Math.max(30, Math.min(440, y - editorState.dragOffset[1]));
+  editorState.movedDuringDrag = true;
+  redrawEditor();
+}
+
+function onCanvasMouseUp(e) {
+  const dragged = editorState.draggingNode;
+  editorState.draggingNode = null;
+
+  // Əgər sürükləmə olmadısa (sadəcə klik) — kanal çəkmə rejimi
+  if (dragged && !editorState.movedDuringDrag) {
+    if (!editorState.selectedNode) {
+      editorState.selectedNode = dragged.id;
+      setStatus(`"${dragged.id}" seçildi — kanal çəkmək üçün ikinci qovşağa klikləyin`);
+    } else if (editorState.selectedNode === dragged.id) {
+      editorState.selectedNode = null;
+      setStatus("Seçim ləğv edildi");
+    } else {
+      // İki qovşaq arası kanal yarat
+      createEdgeBetween(editorState.selectedNode, dragged.id);
+      editorState.selectedNode = null;
+    }
+    redrawEditor();
+  }
+}
+
+function createEdgeBetween(u, v) {
+  // Artıq varsa, xəbər ver
+  const exists = activeTopology.edges.some(e =>
+    (e.u === u && e.v === v) || (e.u === v && e.v === u));
+  if (exists) {
+    setStatus(`${u}—${v} kanalı artıq mövcuddur`);
+    return;
+  }
+  const kind = document.getElementById("edgeKind").value;
+  const delay = parseInt(document.getElementById("edgeDelay").value) || 10;
+  activeTopology.edges.push({ u, v, kind, length: delay / 4, weight: delay });
+  redrawEditor();
+  setStatus(`✓ ${u}—${v} kanalı əlavə edildi (${delay}ms, ${kind})`);
+}
+
+function addNode() {
+  // Növbəti boş ad tap (A, B, C... sonra N1, N2...)
+  const used = new Set(activeTopology.nodes.map(n => n.id));
+  let name = null;
+  for (let i = 0; i < 26; i++) {
+    const c = String.fromCharCode(65 + i);
+    if (!used.has(c)) { name = c; break; }
+  }
+  if (!name) { let i = 1; while (used.has("N" + i)) i++; name = "N" + i; }
+
+  // Mərkəzə yaxın təsadüfi mövqe
+  const x = 250 + Math.random() * 200;
+  const y = 150 + Math.random() * 170;
+  activeTopology.nodes.push({ id: name, x, y });
+  refreshSourceOptions();
+  redrawEditor();
+  setStatus(`✓ "${name}" qovşağı əlavə edildi`);
+}
+
+function deleteNode(id) {
+  activeTopology.nodes = activeTopology.nodes.filter(n => n.id !== id);
+  activeTopology.edges = activeTopology.edges.filter(e => e.u !== id && e.v !== id);
+  if (editorState.selectedNode === id) editorState.selectedNode = null;
+  refreshSourceOptions();
+  redrawEditor();
+  setStatus(`"${id}" qovşağı silindi`);
+}
+
+function renameNode(oldId, newId) {
+  newId = newId.trim();
+  if (!newId || newId === oldId) return;
+  if (activeTopology.nodes.some(n => n.id === newId)) {
+    setStatus(`"${newId}" adı artıq mövcuddur`);
+    redrawEditor();
+    return;
+  }
+  activeTopology.nodes.forEach(n => { if (n.id === oldId) n.id = newId; });
+  activeTopology.edges.forEach(e => {
+    if (e.u === oldId) e.u = newId;
+    if (e.v === oldId) e.v = newId;
+  });
+  if (editorState.selectedNode === oldId) editorState.selectedNode = newId;
+  refreshSourceOptions();
+  redrawEditor();
+  setStatus(`"${oldId}" → "${newId}" adı dəyişdirildi`);
+}
+
+function addEdgeFromForm() {
+  const u = document.getElementById("edgeFrom").value;
+  const v = document.getElementById("edgeTo").value;
+  if (!u || !v) { setStatus("Qovşaqları seçin"); return; }
+  if (u === v) { setStatus("Eyni qovşaq seçilə bilməz"); return; }
+  createEdgeBetween(u, v);
+}
+
+function deleteEdge(idx) {
+  const e = activeTopology.edges[idx];
+  activeTopology.edges.splice(idx, 1);
+  redrawEditor();
+  setStatus(`${e.u}—${e.v} kanalı silindi`);
+}
+
+function updateEdgeDelay(idx, delay) {
+  const d = parseInt(delay);
+  if (d > 0) {
+    activeTopology.edges[idx].weight = d;
+    activeTopology.edges[idx].length = d / 4;
+    redrawEditor();
+  }
+}
+
+function updateEdgeKind(idx, kind) {
+  activeTopology.edges[idx].kind = kind;
+  redrawEditor();
+}
+
+// Mənbə select-i yenilə (sol panel)
+function refreshSourceOptions() {
+  const sel = document.getElementById("source");
+  const cur = sel.value;
+  sel.innerHTML = "";
+  for (const n of activeTopology.nodes) {
+    const opt = document.createElement("option");
+    opt.value = n.id; opt.textContent = n.id;
+    sel.appendChild(opt);
+  }
+  // Köhnə seçimi saxla, yoxsa birinci
+  if (activeTopology.nodes.some(n => n.id === cur)) sel.value = cur;
+
+  // Edge form select-ləri də yenilə
+  for (const selId of ["edgeFrom", "edgeTo"]) {
+    const s = document.getElementById(selId);
+    if (!s) continue;
+    const prev = s.value;
+    s.innerHTML = "";
+    for (const n of activeTopology.nodes) {
+      const opt = document.createElement("option");
+      opt.value = n.id; opt.textContent = n.id;
+      s.appendChild(opt);
+    }
+    if (activeTopology.nodes.some(n => n.id === prev)) s.value = prev;
+  }
+}
+
+// Bütün redaktoru yenidən çək (canvas + siyahılar)
+function redrawEditor() {
+  const graph = createNetwork(getFreq(), activeTopology);
+  const src = document.getElementById("source").value;
+  let optimalPath = null;
+  if (activeTopology.nodes.length >= 2) {
+    // Mənbədən şəbəkədəki sonuncu qovşağa optimal yol
+    const dst = activeTopology.nodes[activeTopology.nodes.length - 1].id;
+    if (src && dst && src !== dst) {
+      try { optimalPath = dijkstra(graph, src, dst); } catch (e) {}
+    }
+  }
+  drawNetwork(graph, optimalPath, { source: src, selectedNode: editorState.selectedNode });
+  renderNodeList();
+  renderEdgeList();
+}
+
+function getFreq() {
+  const f = document.getElementById("frequency");
+  return f ? parseFloat(f.value) : 10;
+}
+
+function renderNodeList() {
+  const list = document.getElementById("nodeList");
+  document.getElementById("nodeCount").textContent = activeTopology.nodes.length;
+  list.innerHTML = "";
+  for (const n of activeTopology.nodes) {
+    const div = document.createElement("div");
+    div.className = "node-item";
+    div.innerHTML = `
+      <span class="node-badge">${n.id.slice(0,3)}</span>
+      <input type="text" value="${n.id}" data-old="${n.id}">
+      <button class="btn-del" title="Sil">✕</button>`;
+    const input = div.querySelector("input");
+    input.addEventListener("change", () => renameNode(input.dataset.old, input.value));
+    div.querySelector(".btn-del").addEventListener("click", () => deleteNode(n.id));
+    list.appendChild(div);
+  }
+}
+
+function renderEdgeList() {
+  const list = document.getElementById("edgeList");
+  document.getElementById("edgeCount").textContent = activeTopology.edges.length;
+  list.innerHTML = "";
+  const kindClass = { "Optik lif": "optik", "Dalğaötürücü": "dalga", "Koaksial": "koaksial" };
+  activeTopology.edges.forEach((e, idx) => {
+    const w = e.weight !== undefined ? e.weight : Math.round(e.length * 4);
+    const div = document.createElement("div");
+    div.className = "edge-item";
+    div.innerHTML = `
+      <span class="edge-route">${e.u}→${e.v}</span>
+      <select class="edge-kind-sel">
+        <option ${e.kind==='Optik lif'?'selected':''}>Optik lif</option>
+        <option ${e.kind==='Dalğaötürücü'?'selected':''}>Dalğaötürücü</option>
+        <option ${e.kind==='Koaksial'?'selected':''}>Koaksial</option>
+      </select>
+      <input type="number" value="${w}" min="1" max="100" title="Gecikmə (ms)">
+      <span style="color:var(--text-muted);font-size:11px;">ms</span>
+      <button class="btn-del" title="Sil">✕</button>`;
+    div.querySelector("input").addEventListener("change", (ev) => updateEdgeDelay(idx, ev.target.value));
+    div.querySelector(".edge-kind-sel").addEventListener("change", (ev) => updateEdgeKind(idx, ev.target.value));
+    div.querySelector(".btn-del").addEventListener("click", () => deleteEdge(idx));
+    list.appendChild(div);
+  });
+}
+
+// Şəbəkəni JSON ixrac
+function exportNetwork() {
+  const blob = new Blob([JSON.stringify(activeTopology, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "sebeke.json";
+  a.click();
+  setStatus("✓ Şəbəkə JSON faylına saxlandı");
+}
+
+// Şəbəkə JSON idxal
+function importNetwork(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const topo = JSON.parse(ev.target.result);
+      if (!topo.nodes || !topo.edges) throw new Error("Yanlış format");
+      activeTopology = topo;
+      editorState.selectedNode = null;
+      refreshSourceOptions();
+      redrawEditor();
+      setStatus("✓ Şəbəkə yükləndi: " + file.name);
+    } catch (err) {
+      setStatus("✗ Fayl oxunmadı: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
 }
 
 // ───── Log ─────

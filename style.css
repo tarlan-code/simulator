@@ -451,6 +451,159 @@ body {
 .about-modules ul { margin-top: 10px; padding-left: 20px; }
 .about-modules li { padding: 3px 0; font-size: 14px; }
 
+/* ───── Şəbəkə Redaktoru ───── */
+.editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toolbar-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.editor-toolbar select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+  background: var(--white);
+}
+.btn-tool {
+  padding: 8px 14px;
+  background: var(--white);
+  color: var(--navy);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-tool:hover { background: var(--ice); border-color: var(--cyan); }
+.btn-tool.primary { background: var(--cyan); color: white; border-color: var(--cyan); }
+.btn-tool.primary:hover { background: var(--cyan-dark); }
+
+.editor-mode {
+  padding: 10px 16px;
+  background: var(--ice);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--navy);
+  margin-bottom: 14px;
+}
+.editor-mode strong { color: var(--cyan-dark); }
+
+.network-container.editor canvas { cursor: crosshair; background: var(--white); border-radius: 10px; }
+
+.editor-panels {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+.editor-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+.editor-card h3 { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 12px; }
+.editor-list { max-height: 240px; overflow-y: auto; }
+
+.node-item, .edge-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 7px;
+  margin-bottom: 6px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.node-item input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+}
+.node-badge {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.edge-item .edge-route { font-weight: 600; color: var(--navy); font-family: 'JetBrains Mono', monospace; }
+.edge-item .edge-kind {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: white;
+}
+.edge-kind.optik { background: var(--navy3); }
+.edge-kind.dalga { background: var(--cyan); }
+.edge-kind.koaksial { background: #94A3B8; }
+.edge-item input {
+  width: 56px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  text-align: center;
+}
+.btn-del {
+  width: 24px; height: 24px;
+  border: none;
+  border-radius: 5px;
+  background: var(--error-bg);
+  color: var(--error);
+  cursor: pointer;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.btn-del:hover { background: var(--error); color: white; }
+
+.add-edge-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.add-edge-form select, .add-edge-form input {
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'Sora', sans-serif;
+  font-size: 12px;
+}
+.add-edge-form input { width: 60px; font-family: 'JetBrains Mono', monospace; }
+.add-edge-form .arrow { color: var(--text-muted); font-weight: 700; }
+
+.editor-io { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.editor-io .btn-secondary { width: auto; flex: 1; min-width: 180px; }
+
+@media (max-width: 1100px) {
+  .editor-panels { grid-template-columns: 1fr; }
+}
+
 /* ───── Status bar ───── */
 .statusbar {
   background: var(--navy);

@@ -58,30 +58,145 @@ class WaveguideChannel {
   }
 }
 
+// ───── Şəbəkə şablonları (hazır nümunələr) ─────
+const NETWORK_TEMPLATES = {
+  default: {
+    name: "Standart (6 qovşaq)",
+    nodes: [
+      { id: "A", x: 80,  y: 225 },
+      { id: "B", x: 250, y: 90 },
+      { id: "C", x: 250, y: 360 },
+      { id: "D", x: 450, y: 90 },
+      { id: "E", x: 450, y: 360 },
+      { id: "F", x: 620, y: 225 },
+    ],
+    edges: [
+      { u: "A", v: "B", kind: "Optik lif",    length: 2.0 },
+      { u: "A", v: "C", kind: "Koaksial",     length: 1.5 },
+      { u: "B", v: "D", kind: "Dalğaötürücü", length: 1.0 },
+      { u: "C", v: "D", kind: "Optik lif",    length: 2.5 },
+      { u: "C", v: "E", kind: "Koaksial",     length: 1.8 },
+      { u: "D", v: "F", kind: "Optik lif",    length: 1.2 },
+      { u: "E", v: "F", kind: "Dalğaötürücü", length: 1.5 },
+      { u: "B", v: "E", kind: "Koaksial",     length: 2.2 },
+    ],
+  },
+  ring: {
+    name: "Halqa (Ring) — 6 qovşaq",
+    nodes: [
+      { id: "A", x: 350, y: 70 },
+      { id: "B", x: 560, y: 180 },
+      { id: "C", x: 560, y: 360 },
+      { id: "D", x: 350, y: 410 },
+      { id: "E", x: 150, y: 360 },
+      { id: "F", x: 150, y: 180 },
+    ],
+    edges: [
+      { u: "A", v: "B", kind: "Optik lif",    length: 1.5 },
+      { u: "B", v: "C", kind: "Optik lif",    length: 1.5 },
+      { u: "C", v: "D", kind: "Optik lif",    length: 1.5 },
+      { u: "D", v: "E", kind: "Optik lif",    length: 1.5 },
+      { u: "E", v: "F", kind: "Optik lif",    length: 1.5 },
+      { u: "F", v: "A", kind: "Optik lif",    length: 1.5 },
+    ],
+  },
+  star: {
+    name: "Ulduz (Star) — mərkəzi qovşaq",
+    nodes: [
+      { id: "Mərkəz", x: 350, y: 225 },
+      { id: "A", x: 350, y: 60 },
+      { id: "B", x: 560, y: 150 },
+      { id: "C", x: 560, y: 340 },
+      { id: "D", x: 350, y: 400 },
+      { id: "E", x: 140, y: 340 },
+      { id: "F", x: 140, y: 150 },
+    ],
+    edges: [
+      { u: "Mərkəz", v: "A", kind: "Optik lif", length: 1.0 },
+      { u: "Mərkəz", v: "B", kind: "Optik lif", length: 1.0 },
+      { u: "Mərkəz", v: "C", kind: "Optik lif", length: 1.0 },
+      { u: "Mərkəz", v: "D", kind: "Optik lif", length: 1.0 },
+      { u: "Mərkəz", v: "E", kind: "Optik lif", length: 1.0 },
+      { u: "Mərkəz", v: "F", kind: "Optik lif", length: 1.0 },
+    ],
+  },
+  mesh: {
+    name: "Tam bağlı (Mesh) — 5 qovşaq",
+    nodes: [
+      { id: "A", x: 350, y: 70 },
+      { id: "B", x: 580, y: 200 },
+      { id: "C", x: 490, y: 400 },
+      { id: "D", x: 210, y: 400 },
+      { id: "E", x: 120, y: 200 },
+    ],
+    edges: [
+      { u: "A", v: "B", kind: "Optik lif",    length: 1.5 },
+      { u: "A", v: "C", kind: "Koaksial",     length: 2.0 },
+      { u: "A", v: "D", kind: "Koaksial",     length: 2.0 },
+      { u: "A", v: "E", kind: "Optik lif",    length: 1.5 },
+      { u: "B", v: "C", kind: "Optik lif",    length: 1.5 },
+      { u: "B", v: "D", kind: "Dalğaötürücü", length: 2.5 },
+      { u: "B", v: "E", kind: "Dalğaötürücü", length: 2.5 },
+      { u: "C", v: "D", kind: "Optik lif",    length: 1.5 },
+      { u: "C", v: "E", kind: "Dalğaötürücü", length: 2.5 },
+      { u: "D", v: "E", kind: "Optik lif",    length: 1.5 },
+    ],
+  },
+  large: {
+    name: "Böyük şəbəkə (8 qovşaq)",
+    nodes: [
+      { id: "A", x: 80,  y: 130 },
+      { id: "B", x: 80,  y: 320 },
+      { id: "C", x: 250, y: 60 },
+      { id: "D", x: 250, y: 225 },
+      { id: "E", x: 250, y: 390 },
+      { id: "F", x: 450, y: 130 },
+      { id: "G", x: 450, y: 320 },
+      { id: "H", x: 620, y: 225 },
+    ],
+    edges: [
+      { u: "A", v: "C", kind: "Optik lif",    length: 1.5 },
+      { u: "A", v: "D", kind: "Koaksial",     length: 1.8 },
+      { u: "B", v: "D", kind: "Optik lif",    length: 1.5 },
+      { u: "B", v: "E", kind: "Koaksial",     length: 1.8 },
+      { u: "C", v: "F", kind: "Optik lif",    length: 2.0 },
+      { u: "D", v: "F", kind: "Dalğaötürücü", length: 1.0 },
+      { u: "D", v: "G", kind: "Dalğaötürücü", length: 1.2 },
+      { u: "E", v: "G", kind: "Optik lif",    length: 2.0 },
+      { u: "F", v: "H", kind: "Optik lif",    length: 1.5 },
+      { u: "G", v: "H", kind: "Optik lif",    length: 1.5 },
+      { u: "C", v: "D", kind: "Koaksial",     length: 1.6 },
+      { u: "F", v: "G", kind: "Koaksial",     length: 1.9 },
+    ],
+  },
+};
+
+// Cari aktiv şəbəkə təsviri (redaktə oluna bilər)
+let activeTopology = JSON.parse(JSON.stringify(NETWORK_TEMPLATES.default));
+
 // ───── Şəbəkə qrafiki ─────
-function createNetwork(freqGhz = 10) {
-  const nodes = ["A", "B", "C", "D", "E", "F"];
-  const edgeList = [
-    ["A", "B", "Optik lif",     2.0],
-    ["A", "C", "Koaksial",      1.5],
-    ["B", "D", "Dalğaötürücü",  1.0],
-    ["C", "D", "Optik lif",     2.5],
-    ["C", "E", "Koaksial",      1.8],
-    ["D", "F", "Optik lif",     1.2],
-    ["E", "F", "Dalğaötürücü",  1.5],
-    ["B", "E", "Koaksial",      2.2],
-  ];
+// topology verilməsə, aktiv topologiyadan qurur
+function createNetwork(freqGhz = 10, topology = null) {
+  const topo = topology || activeTopology;
+  const nodes = topo.nodes.map(n => n.id);
   const adj = {};
   nodes.forEach(n => adj[n] = {});
   const edges = [];
-  for (const [u, v, kind, len] of edgeList) {
-    const weight = len * 4 + (kind === "Koaksial" ? 5 : 2);
-    const channel = new WaveguideChannel(kind, len, freqGhz);
-    adj[u][v] = { weight, kind, channel };
-    adj[v][u] = { weight, kind, channel };
-    edges.push({ u, v, weight, kind, channel });
+  for (const e of topo.edges) {
+    const len = e.length;
+    // İstifadəçi birbaşa gecikmə təyin edibsə onu istifadə et, yoxsa uzunluqdan hesabla
+    const weight = (e.weight !== undefined && e.weight !== null)
+      ? e.weight
+      : len * 4 + (e.kind === "Koaksial" ? 5 : 2);
+    const channel = new WaveguideChannel(e.kind, len, freqGhz);
+    adj[e.u][e.v] = { weight, kind: e.kind, channel };
+    adj[e.v][e.u] = { weight, kind: e.kind, channel };
+    edges.push({ u: e.u, v: e.v, weight, kind: e.kind, channel });
   }
-  return { nodes, adj, edges };
+  // Pozisiyaları da əlavə et (vizuallaşdırma üçün)
+  const positions = {};
+  topo.nodes.forEach(n => positions[n.id] = [n.x, n.y]);
+  return { nodes, adj, edges, positions };
 }
 
 // ───── Dijkstra ─────
@@ -289,7 +404,8 @@ class Packet {
 function runSimulation(config, logFn) {
   packetIdCounter = 0;
   const log = logFn || (() => {});
-  const allNodes = ["A", "B", "C", "D", "E", "F"];
+  // Aktiv topologiyadan qovşaq siyahısı
+  const allNodes = (config.topology || activeTopology).nodes.map(n => n.id);
   const results = {};
 
   const algoNames = { dijkstra: "Dijkstra", "bellman-ford": "Bellman-Ford", qlearning: "Q-Learning" };
@@ -297,7 +413,7 @@ function runSimulation(config, logFn) {
   for (const method of config.algorithms) {
     const rng = new SeededRandom(config.seed);
     packetIdCounter = 0;
-    const graph = createNetwork(config.frequency_ghz);
+    const graph = createNetwork(config.frequency_ghz, config.topology || activeTopology);
 
     // Failure-ləri planla (vaxt əsaslı)
     const failureEvents = [];

@@ -241,16 +241,76 @@
 
       <!-- Tab: Şəbəkə -->
       <div class="tab-content" id="tab-network">
-        <h2>🌐 Şəbəkə Topologiyası (N-sxem)</h2>
-        <p class="tab-subtitle">6 qovşaq, 8 kanal. Qırmızı xətt — optimal marşrut (Dijkstra).</p>
-        <div class="network-container">
-          <canvas id="networkCanvas" width="700" height="450"></canvas>
+        <h2>🌐 Şəbəkə Redaktoru</h2>
+        <p class="tab-subtitle">Şəbəkəni özün qur: qovşaq əlavə et, kanal çək, adları və gecikmələri dəyiş.</p>
+
+        <!-- Şablonlar -->
+        <div class="editor-toolbar">
+          <div class="toolbar-group">
+            <label class="toolbar-label">Hazır şablon:</label>
+            <select id="templateSelect">
+              <option value="default">Standart (6 qovşaq)</option>
+              <option value="ring">Halqa (Ring) — 6 qovşaq</option>
+              <option value="star">Ulduz (Star) — mərkəzi</option>
+              <option value="mesh">Tam bağlı (Mesh) — 5 qovşaq</option>
+              <option value="large">Böyük şəbəkə (8 qovşaq)</option>
+            </select>
+            <button class="btn-tool" id="loadTemplate">Yüklə</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn-tool primary" id="addNodeBtn">➕ Qovşaq əlavə et</button>
+            <button class="btn-tool" id="clearNetBtn">🗑 Hamısını sil</button>
+          </div>
         </div>
+
+        <!-- Rejim göstəricisi -->
+        <div class="editor-mode" id="editorMode">
+          Rejim: <strong>Seçim</strong> — qovşağa klikləyib sürüşdür, ya da kanal üçün iki qovşaq seç
+        </div>
+
+        <!-- Canvas -->
+        <div class="network-container editor">
+          <canvas id="networkCanvas" width="700" height="470"></canvas>
+        </div>
+
         <div class="network-legend">
           <div class="legend-item"><span class="legend-line optik"></span> Optik lif</div>
           <div class="legend-item"><span class="legend-line dalga"></span> Dalğaötürücü</div>
           <div class="legend-item"><span class="legend-line koaksial"></span> Koaksial</div>
           <div class="legend-item"><span class="legend-line optimal"></span> Optimal marşrut</div>
+        </div>
+
+        <!-- Redaktə panelləri -->
+        <div class="editor-panels">
+          <!-- Qovşaqlar -->
+          <div class="editor-card">
+            <h3>📍 Qovşaqlar (<span id="nodeCount">0</span>)</h3>
+            <div class="editor-list" id="nodeList"></div>
+          </div>
+          <!-- Kanallar -->
+          <div class="editor-card">
+            <h3>🔗 Kanallar (<span id="edgeCount">0</span>)</h3>
+            <div class="add-edge-form">
+              <select id="edgeFrom"></select>
+              <span class="arrow">→</span>
+              <select id="edgeTo"></select>
+              <select id="edgeKind">
+                <option>Optik lif</option>
+                <option>Dalğaötürücü</option>
+                <option>Koaksial</option>
+              </select>
+              <input type="number" id="edgeDelay" placeholder="ms" min="1" max="100" value="10" title="Gecikmə (ms)">
+              <button class="btn-tool primary" id="addEdgeBtn">Əlavə et</button>
+            </div>
+            <div class="editor-list" id="edgeList"></div>
+          </div>
+        </div>
+
+        <!-- Şəbəkə ixrac/idxal -->
+        <div class="editor-io">
+          <button class="btn-secondary" id="exportNetBtn">💾 Şəbəkəni JSON-a saxla</button>
+          <button class="btn-secondary" id="importNetBtn">📂 Şəbəkə yüklə</button>
+          <input type="file" id="importNetFile" accept=".json" style="display:none;">
         </div>
       </div>
 
